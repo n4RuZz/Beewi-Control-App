@@ -1,3 +1,3 @@
-# Beewi Control
+# Beewi Control App
 
-Application Flutter de contrôle Bluetooth pour prise Beewi compatible avec une passerelle.
+Application de contrôle Bluetooth pour prise Beewi, compatible avec une passerelle à ALEXA ou Home Assistant.
