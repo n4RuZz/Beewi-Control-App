@@ -1,5 +1,5 @@
-name: otio_controller
-description: Application de contrôle Bluetooth pour prise OTIO.
+name: beewi_control
+description: Application de contrôle Bluetooth Beewi Control pour prise connectée.
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -28,3 +28,5 @@ flutter_launcher_icons:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/icon.png

@@ -10,14 +10,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: OtioColors.navy,
+    statusBarColor: AppColors.navy,
     statusBarIconBrightness: Brightness.light,
     statusBarBrightness: Brightness.dark,
   ));
-  runApp(const OtioApp());
+  runApp(const BeewiControlApp());
 }
 
-class OtioColors {
+class AppColors {
   static const Color navy = Color(0xFF23264D);
   static const Color mint = Color(0xFFA4D1CF);
   static const Color magenta = Color(0xFFB8125D);
@@ -43,7 +43,7 @@ class OtioColors {
   ];
 }
 
-class OtioBle {
+class BeewiBle {
   static const String uuidService = "a8b3ff00-4834-4051-89d0-3de95cddd318";
   static const String uuidRelay = "a8b3ff04-4834-4051-89d0-3de95cddd318";
   static const String uuidLocalTime = "a8b3fd02-4834-4051-89d0-3de95cddd318";
@@ -77,23 +77,9 @@ class PlugConfig {
     "Extérieur",
   ];
 
-  static const List<IconData> icons = [
-    Icons.power_rounded,
-    Icons.power_settings_new_rounded,
-    Icons.lightbulb_outline_rounded,
-    Icons.thermostat_rounded,
-    Icons.tv_rounded,
-    Icons.air_rounded,
-  ];
-
-  static const List<String> iconLabels = [
-    "Prise",
-    "Bouton",
-    "Lampe",
-    "Chauffage",
-    "TV",
-    "Ventilation",
-  ];
+  // Uniquement l'icône Prise
+  static const List<IconData> icons = [Icons.power_rounded];
+  static const List<String> iconLabels = ["Prise"];
 
   PlugConfig copyWith({
     String? name,
@@ -111,26 +97,113 @@ class PlugConfig {
       );
 }
 
-class OtioApp extends StatelessWidget {
-  const OtioApp({super.key});
+class BeewiControlApp extends StatelessWidget {
+  const BeewiControlApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'OTIO Home',
+      title: 'Beewi Control',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        scaffoldBackgroundColor: OtioColors.background,
+        scaffoldBackgroundColor: AppColors.background,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: OtioColors.navy,
-          primary: OtioColors.navy,
-          secondary: OtioColors.magenta,
-          surface: OtioColors.surface,
+          seedColor: AppColors.navy,
+          primary: AppColors.navy,
+          secondary: AppColors.magenta,
+          surface: AppColors.surface,
         ),
       ),
       home: const PlugControlPage(),
     );
+  }
+}
+
+/// Popup flottante en haut de l'écran (disparition automatique après 3 secondes)
+class TopPopupBanner {
+  static OverlayEntry? _entry;
+  static Timer? _timer;
+
+  static void show(
+    BuildContext context,
+    String message, {
+    bool isError = false,
+  }) {
+    dismiss();
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) return;
+
+    _entry = OverlayEntry(
+      builder: (ctx) => Positioned(
+        top: MediaQuery.of(ctx).padding.top + 10,
+        left: 16,
+        right: 16,
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: isError ? AppColors.danger : AppColors.navy,
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color.fromRGBO(0, 0, 0, 0.22),
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  isError
+                      ? Icons.error_outline_rounded
+                      : Icons.check_circle_outline_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    message,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: dismiss,
+                  child: const Padding(
+                    padding: EdgeInsets.only(left: 8),
+                    child: Icon(
+                      Icons.close_rounded,
+                      color: Colors.white70,
+                      size: 18,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    overlay.insert(_entry!);
+    _timer = Timer(const Duration(seconds: 3), dismiss);
+  }
+
+  static void dismiss() {
+    _timer?.cancel();
+    _timer = null;
+    _entry?.remove();
+    _entry = null;
   }
 }
 
@@ -189,70 +262,101 @@ class MacAddressInputFormatter extends TextInputFormatter {
   }
 }
 
-class _OtioWavesPainter extends CustomPainter {
-  final Color color;
-  final double strokeWidth;
-
-  const _OtioWavesPainter({required this.color, required this.strokeWidth});
+/// Symbole vectoriel Beewi Control (hexagone vert d'eau + barre power + point magenta)
+class _BeewiSymbolPainter extends CustomPainter {
+  const _BeewiSymbolPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..color = color
+    final cx = size.width / 2;
+    final cy = size.height * 0.57;
+    final r = size.width * 0.38;
+    final stroke = r * 0.22;
+
+    final mintPaint = Paint()
+      ..color = AppColors.mint
       ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth;
-    final o = Offset(0, size.height);
-    canvas.drawArc(Rect.fromCircle(center: o, radius: size.width * 0.48),
-        -math.pi / 2, math.pi / 2, false, p);
-    canvas.drawArc(Rect.fromCircle(center: o, radius: size.width * 0.90),
-        -math.pi / 2, math.pi / 2, false, p);
+      ..strokeWidth = stroke
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.butt;
+
+    final angles = [-90, -30, 30, 90, 150, 210]
+        .map((deg) => deg * math.pi / 180)
+        .toList();
+    final pts = [
+      for (final a in angles)
+        Offset(cx + r * math.cos(a), cy + r * math.sin(a)),
+    ];
+
+    final gapX = r * 0.34;
+    final topY = pts[0].dy + gapX * math.tan(math.pi / 6);
+    final hexPath = Path()
+      ..moveTo(cx + gapX, topY)
+      ..lineTo(pts[1].dx, pts[1].dy)
+      ..lineTo(pts[2].dx, pts[2].dy)
+      ..lineTo(pts[3].dx, pts[3].dy)
+      ..lineTo(pts[4].dx, pts[4].dy)
+      ..lineTo(pts[5].dx, pts[5].dy)
+      ..lineTo(cx - gapX, topY);
+    canvas.drawPath(hexPath, mintPaint);
+
+    final stemPaint = Paint()
+      ..color = AppColors.mint
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(cx, cy - r * 0.78),
+      Offset(cx, cy + r * 0.12),
+      stemPaint,
+    );
+
+    final dotPaint = Paint()
+      ..color = AppColors.magenta
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(Offset(cx, cy - r * 1.24), r * 0.15, dotPaint);
   }
 
   @override
-  bool shouldRepaint(covariant _OtioWavesPainter old) =>
-      old.color != color || old.strokeWidth != strokeWidth;
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-class OtioBrandLogo extends StatelessWidget {
-  final bool onDark;
-  final double fontSize;
+/// Logo vectoriel transparent Beewi Control (sans fond carré)
+class BeewiBrandLogo extends StatelessWidget {
+  final double scale;
 
-  const OtioBrandLogo({super.key, this.onDark = true, this.fontSize = 24});
+  const BeewiBrandLogo({super.key, this.scale = 1.0});
 
   @override
   Widget build(BuildContext context) {
-    final w = fontSize * 0.65;
-    return Row(
+    final symbolSize = 46 * scale;
+    return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text("otio",
-                style: TextStyle(
-                    color: onDark ? Colors.white : OtioColors.navy,
-                    fontSize: fontSize,
-                    fontWeight: FontWeight.w800,
-                    height: 0.88,
-                    letterSpacing: -0.6)),
-            Text("home",
-                style: TextStyle(
-                    color: OtioColors.mint,
-                    fontSize: fontSize * 0.84,
-                    fontWeight: FontWeight.w700,
-                    height: 0.88,
-                    letterSpacing: -0.4)),
-          ],
+        CustomPaint(
+          size: Size(symbolSize, symbolSize),
+          painter: const _BeewiSymbolPainter(),
         ),
-        const SizedBox(width: 2),
-        Padding(
-          padding: EdgeInsets.only(top: fontSize * 0.04),
-          child: CustomPaint(
-            size: Size(w, w),
-            painter: _OtioWavesPainter(
-                color: OtioColors.mint, strokeWidth: fontSize * 0.11),
+        SizedBox(height: 2 * scale),
+        Text(
+          "beewi",
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 20 * scale,
+            fontWeight: FontWeight.w800,
+            height: 0.92,
+            letterSpacing: -0.3,
+          ),
+        ),
+        Text(
+          "control",
+          style: TextStyle(
+            color: AppColors.mint,
+            fontSize: 12 * scale,
+            fontWeight: FontWeight.w500,
+            height: 1.08,
+            letterSpacing: 0.4,
           ),
         ),
       ],
@@ -273,11 +377,11 @@ class _RibbonClipper extends CustomClipper<Path> {
   bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }
 
-class OtioSectionHeader extends StatelessWidget {
+class AppSectionHeader extends StatelessWidget {
   final IconData icon;
   final String title;
 
-  const OtioSectionHeader({super.key, required this.icon, required this.title});
+  const AppSectionHeader({super.key, required this.icon, required this.title});
 
   @override
   Widget build(BuildContext context) {
@@ -286,19 +390,22 @@ class OtioSectionHeader extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Icon(icon, color: OtioColors.magenta, size: 22),
+          child: Icon(icon, color: AppColors.magenta, size: 22),
         ),
         const SizedBox(width: 12),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title,
-                style: const TextStyle(
-                    color: OtioColors.navy,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w500)),
+            Text(
+              title,
+              style: const TextStyle(
+                color: AppColors.navy,
+                fontSize: 18,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
             const SizedBox(height: 5),
-            Container(width: 34, height: 2.5, color: OtioColors.navy),
+            Container(width: 34, height: 2.5, color: AppColors.navy),
           ],
         ),
       ],
@@ -306,13 +413,13 @@ class OtioSectionHeader extends StatelessWidget {
   }
 }
 
-class OtioOutlinedButton extends StatelessWidget {
+class AppOutlinedButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final double? minWidth;
   final double height;
 
-  const OtioOutlinedButton({
+  const AppOutlinedButton({
     super.key,
     required this.label,
     this.onPressed,
@@ -329,33 +436,33 @@ class OtioOutlinedButton extends StatelessWidget {
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           backgroundColor: Colors.white,
-          foregroundColor: OtioColors.navy,
+          foregroundColor: AppColors.navy,
           side: BorderSide(
-            color: onPressed != null ? OtioColors.magenta : OtioColors.border,
+            color: onPressed != null ? AppColors.magenta : AppColors.border,
             width: 1.2,
           ),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
           padding: const EdgeInsets.symmetric(horizontal: 24),
         ),
-        child: Text(label,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: onPressed != null
-                  ? OtioColors.navy
-                  : OtioColors.textSecondary,
-            )),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: onPressed != null ? AppColors.navy : AppColors.textSecondary,
+          ),
+        ),
       ),
     );
   }
 }
 
-class OtioToggleSwitch extends StatelessWidget {
+class AppToggleSwitch extends StatelessWidget {
   final bool value;
   final bool enabled;
   final ValueChanged<bool>? onChanged;
 
-  const OtioToggleSwitch({
+  const AppToggleSwitch({
     super.key,
     required this.value,
     this.enabled = true,
@@ -378,8 +485,9 @@ class OtioToggleSwitch extends StatelessWidget {
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-                color: enabled ? OtioColors.navy : OtioColors.border,
-                width: 1.5),
+              color: enabled ? AppColors.navy : AppColors.border,
+              width: 1.5,
+            ),
           ),
           child: AnimatedAlign(
             duration: const Duration(milliseconds: 180),
@@ -392,8 +500,8 @@ class OtioToggleSwitch extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: !enabled
-                    ? OtioColors.disabledThumb
-                    : (value ? OtioColors.magenta : OtioColors.navy),
+                    ? AppColors.disabledThumb
+                    : (value ? AppColors.magenta : AppColors.navy),
               ),
             ),
           ),
@@ -450,22 +558,26 @@ Future<bool> showBluetoothOffDialog(BuildContext context) async {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text("Bluetooth désactivé",
-                    style: TextStyle(
-                        color: OtioColors.navy,
-                        fontSize: 19,
-                        fontWeight: FontWeight.w600)),
+                const Text(
+                  "Bluetooth désactivé",
+                  style: TextStyle(
+                    color: AppColors.navy,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 const SizedBox(height: 12),
                 const Text(
                   "Votre Bluetooth est désactivé. Allez dans les paramètres de votre téléphone pour l'activer.",
                   style: TextStyle(
-                      color: OtioColors.textSecondary,
-                      fontSize: 14,
-                      height: 1.4),
+                    color: AppColors.textSecondary,
+                    fontSize: 14,
+                    height: 1.4,
+                  ),
                 ),
                 const SizedBox(height: 22),
                 Center(
-                  child: OtioOutlinedButton(
+                  child: AppOutlinedButton(
                     label: "Activer",
                     minWidth: 120,
                     height: 40,
@@ -484,8 +596,11 @@ Future<bool> showBluetoothOffDialog(BuildContext context) async {
             right: 6,
             top: 6,
             child: IconButton(
-              icon: const Icon(Icons.close_rounded,
-                  color: OtioColors.dotInactive, size: 22),
+              icon: const Icon(
+                Icons.close_rounded,
+                color: AppColors.dotInactive,
+                size: 22,
+              ),
               onPressed: () => Navigator.of(ctx).pop(false),
             ),
           ),
@@ -496,6 +611,7 @@ Future<bool> showBluetoothOffDialog(BuildContext context) async {
   return res ?? false;
 }
 
+/// Écran Ajouter un objet : uniquement Prises -> Prise télécommandée (BLE)
 class AddObjectPage extends StatelessWidget {
   final PlugConfig initialConfig;
 
@@ -505,53 +621,13 @@ class AddObjectPage extends StatelessWidget {
     if (!await ensureBluetoothOn(context) || !context.mounted) return;
     final res = await Navigator.of(context).push<PlugConfig>(
       MaterialPageRoute(
-          builder: (_) => PersonalizePlugPage(initialConfig: initialConfig)),
-    );
-    if (res != null && context.mounted) Navigator.of(context).pop(res);
-  }
-
-  Widget _item(BuildContext context, String label,
-      {VoidCallback? onTap, bool ble = false}) {
-    return InkWell(
-      onTap: onTap ??
-          () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Text(
-                    "$label : seule la prise télécommandée est gérée."),
-                backgroundColor: OtioColors.navy,
-                behavior: SnackBarBehavior.floating,
-              )),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 2),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(label,
-                  style: TextStyle(
-                    color: ble ? OtioColors.navy : const Color(0xFF4B5563),
-                    fontSize: 15,
-                    fontWeight: ble ? FontWeight.w600 : FontWeight.w400,
-                  )),
-            ),
-            if (ble)
-              Container(
-                margin: const EdgeInsets.only(right: 8),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                    color: OtioColors.mint,
-                    borderRadius: BorderRadius.circular(10)),
-                child: const Text("BLE",
-                    style: TextStyle(
-                        color: OtioColors.navy,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700)),
-              ),
-            const Icon(Icons.chevron_right_rounded,
-                color: OtioColors.magenta, size: 24),
-          ],
+        builder: (_) => PersonalizePlugPage(
+          initialConfig: initialConfig,
+          allowBluetoothScan: true,
         ),
       ),
     );
+    if (res != null && context.mounted) Navigator.of(context).pop(res);
   }
 
   @override
@@ -566,8 +642,11 @@ class AddObjectPage extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.only(left: 8, top: 6),
                 child: IconButton(
-                  icon: const Icon(Icons.close_rounded,
-                      color: OtioColors.navy, size: 28),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: AppColors.navy,
+                    size: 28,
+                  ),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ),
@@ -576,40 +655,59 @@ class AddObjectPage extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(26, 8, 26, 28),
                 children: [
-                  const OtioSectionHeader(
-                      icon: Icons.power_rounded, title: "Prises"),
-                  const SizedBox(height: 8),
-                  _item(context, "Prise télécommandée",
-                      ble: true, onTap: () => _openPlug(context)),
-                  const Divider(color: OtioColors.border, height: 26),
-                  const OtioSectionHeader(
-                      icon: Icons.lightbulb_outline_rounded, title: "Éclairage"),
-                  const SizedBox(height: 8),
-                  _item(context, "Ampoule connectée"),
-                  _item(context, "Bandeau LED"),
-                  _item(context, "Interrupteur variateur"),
-                  const Divider(color: OtioColors.border, height: 26),
-                  const OtioSectionHeader(
-                      icon: Icons.wifi_tethering_rounded, title: "Modules"),
-                  const SizedBox(height: 8),
-                  _item(context, "Module chauffage"),
-                  _item(context, "Module éclairage"),
-                  _item(context, "Module volets roulants"),
-                  const Divider(color: OtioColors.border, height: 26),
-                  const OtioSectionHeader(
-                      icon: Icons.radio_button_checked_rounded,
-                      title: "Passerelle OtioHome"),
-                  const SizedBox(height: 8),
-                  _item(context, "Passerelle OtioHome"),
-                  const Divider(color: OtioColors.border, height: 26),
-                  const OtioSectionHeader(
-                      icon: Icons.verified_user_outlined, title: "Sécurité"),
-                  const SizedBox(height: 8),
-                  _item(context, "Caméra"),
-                  _item(context, "Capteur de température"),
-                  _item(context, "Détecteur de mouvement"),
-                  _item(context, "Détecteur d'ouverture"),
-                  _item(context, "Thermomètre hygromètre avec écran"),
+                  const AppSectionHeader(
+                    icon: Icons.power_rounded,
+                    title: "Prises",
+                  ),
+                  const SizedBox(height: 12),
+                  InkWell(
+                    onTap: () => _openPlug(context),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 14,
+                        horizontal: 2,
+                      ),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              "Prise télécommandée",
+                              style: TextStyle(
+                                color: AppColors.navy,
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            margin: const EdgeInsets.only(right: 10),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.mint,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Text(
+                              "BLE",
+                              style: TextStyle(
+                                color: AppColors.navy,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppColors.magenta,
+                            size: 24,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const Divider(color: AppColors.border, height: 18),
                 ],
               ),
             ),
@@ -620,10 +718,18 @@ class AddObjectPage extends StatelessWidget {
   }
 }
 
+/// Écran Personnalisation & Groupe (+ Scan Bluetooth uniquement si autorisé)
 class PersonalizePlugPage extends StatefulWidget {
   final PlugConfig initialConfig;
+  final bool allowBluetoothScan;
+  final bool autoStartScan;
 
-  const PersonalizePlugPage({super.key, required this.initialConfig});
+  const PersonalizePlugPage({
+    super.key,
+    required this.initialConfig,
+    this.allowBluetoothScan = false,
+    this.autoStartScan = false,
+  });
 
   @override
   State<PersonalizePlugPage> createState() => _PersonalizePlugPageState();
@@ -634,7 +740,7 @@ class _PersonalizePlugPageState extends State<PersonalizePlugPage> {
   late TextEditingController _macCtrl;
   late String _group;
   late int _colorIdx;
-  late int _iconIdx;
+  int _iconIdx = 0;
   bool _scanning = false;
   List<ScanResult> _results = [];
   StreamSubscription<List<ScanResult>>? _scanSub;
@@ -651,31 +757,38 @@ class _PersonalizePlugPageState extends State<PersonalizePlugPage> {
         ? widget.initialConfig.group
         : PlugConfig.groups.first;
     _colorIdx = widget.initialConfig.colorIndex
-        .clamp(0, OtioColors.swatches.length - 1);
-    _iconIdx =
-        widget.initialConfig.iconIndex.clamp(0, PlugConfig.icons.length - 1);
-    _scanningSub = FlutterBluePlus.isScanning.listen((s) {
-      if (mounted) setState(() => _scanning = s);
-    });
+        .clamp(0, AppColors.swatches.length - 1);
+    _iconIdx = 0;
+
+    if (widget.allowBluetoothScan) {
+      _scanningSub = FlutterBluePlus.isScanning.listen((s) {
+        if (mounted) setState(() => _scanning = s);
+      });
+      if (widget.autoStartScan) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _startScan());
+      }
+    }
   }
 
   @override
   void dispose() {
     _scanSub?.cancel();
     _scanningSub?.cancel();
-    FlutterBluePlus.stopScan().catchError((_) {});
+    if (widget.allowBluetoothScan) {
+      FlutterBluePlus.stopScan().catchError((_) {});
+    }
     _nameCtrl.dispose();
     _macCtrl.dispose();
     super.dispose();
   }
 
-  bool _isOtio(ScanResult r) {
+  bool _isBeewi(ScanResult r) {
     final name = (r.advertisementData.advName.isNotEmpty
             ? r.advertisementData.advName
             : r.device.platformName)
         .toLowerCase();
     final hasUuid = r.advertisementData.serviceUuids
-        .any((g) => g.toString().toLowerCase() == OtioBle.uuidService);
+        .any((g) => g.toString().toLowerCase() == BeewiBle.uuidService);
     return hasUuid ||
         name.contains('otio') ||
         name.contains('beewi') ||
@@ -693,16 +806,19 @@ class _PersonalizePlugPageState extends State<PersonalizePlugPage> {
       if (!mounted) return;
       final sorted = List<ScanResult>.from(list)
         ..sort((a, b) {
-          final ao = _isOtio(a) ? 0 : 1;
-          final bo = _isOtio(b) ? 0 : 1;
-          return ao != bo ? ao.compareTo(bo) : b.rssi.compareTo(a.rssi);
+          final ab = _isBeewi(a) ? 0 : 1;
+          final bb = _isBeewi(b) ? 0 : 1;
+          return ab != bb ? ab.compareTo(bb) : b.rssi.compareTo(a.rssi);
         });
       setState(() => _results = sorted);
     });
     try {
       await FlutterBluePlus.startScan(timeout: const Duration(seconds: 5));
     } catch (e) {
-      if (mounted) setState(() => _scanning = false);
+      if (mounted) {
+        setState(() => _scanning = false);
+        TopPopupBanner.show(context, "Erreur scan Bluetooth.", isError: true);
+      }
     }
   }
 
@@ -711,59 +827,52 @@ class _PersonalizePlugPageState extends State<PersonalizePlugPage> {
       context: context,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(12))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+      ),
       builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+        padding: const EdgeInsets.fromLTRB(22, 22, 22, 30),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const OtioSectionHeader(
-                icon: Icons.photo_camera_outlined, title: "Icône de l'objet"),
-            const SizedBox(height: 16),
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 3,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              children: List.generate(PlugConfig.icons.length, (i) {
-                return InkWell(
-                  onTap: () => Navigator.of(ctx).pop(i),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: OtioColors.swatches[_colorIdx],
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: i == _iconIdx
-                            ? OtioColors.navy
-                            : Colors.transparent,
-                        width: 2.2,
+            const AppSectionHeader(
+              icon: Icons.photo_camera_outlined,
+              title: "Icône de l'objet",
+            ),
+            const SizedBox(height: 20),
+            InkWell(
+              onTap: () => Navigator.of(ctx).pop(0),
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                width: 108,
+                height: 108,
+                decoration: BoxDecoration(
+                  color: AppColors.swatches[_colorIdx],
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.navy, width: 2.2),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(PlugConfig.icons[0], color: AppColors.navy, size: 34),
+                    const SizedBox(height: 6),
+                    Text(
+                      PlugConfig.iconLabels[0],
+                      style: const TextStyle(
+                        color: AppColors.navy,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(PlugConfig.icons[i],
-                            color: OtioColors.navy, size: 30),
-                        const SizedBox(height: 4),
-                        Text(PlugConfig.iconLabels[i],
-                            style: const TextStyle(
-                                color: OtioColors.navy,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600)),
-                      ],
-                    ),
-                  ),
-                );
-              }),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
       ),
     );
-    if (res != null && mounted) setState(() => _iconIdx = res);
+    if (res != null && mounted) setState(() => _iconIdx = 0);
   }
 
   void _submit() {
@@ -771,12 +880,12 @@ class _PersonalizePlugPageState extends State<PersonalizePlugPage> {
         ? "Prise connectée"
         : _nameCtrl.text.trim();
     final mac = MacAddressInputFormatter.formatString(_macCtrl.text.trim());
-    if (mac.isNotEmpty && !OtioBle.macRegex.hasMatch(mac)) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text("Adresse MAC invalide (ex : 5C:XX:XX:XX:XX:XX)."),
-        backgroundColor: OtioColors.danger,
-        behavior: SnackBarBehavior.floating,
-      ));
+    if (mac.isNotEmpty && !BeewiBle.macRegex.hasMatch(mac)) {
+      TopPopupBanner.show(
+        context,
+        "Adresse MAC invalide (ex : 5C:XX:XX:XX:XX:XX).",
+        isError: true,
+      );
       return;
     }
     Navigator.of(context).pop(PlugConfig(
@@ -800,8 +909,11 @@ class _PersonalizePlugPageState extends State<PersonalizePlugPage> {
               child: Padding(
                 padding: const EdgeInsets.only(left: 8, top: 6),
                 child: IconButton(
-                  icon: const Icon(Icons.close_rounded,
-                      color: OtioColors.navy, size: 28),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: AppColors.navy,
+                    size: 28,
+                  ),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ),
@@ -810,23 +922,27 @@ class _PersonalizePlugPageState extends State<PersonalizePlugPage> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(26, 8, 26, 20),
                 children: [
-                  const OtioSectionHeader(
-                      icon: Icons.tune_rounded, title: "Personnalisation"),
+                  const AppSectionHeader(
+                    icon: Icons.tune_rounded,
+                    title: "Personnalisation",
+                  ),
                   const SizedBox(height: 16),
                   TextField(
                     controller: _nameCtrl,
                     style: const TextStyle(
-                        color: OtioColors.navy,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500),
+                      color: AppColors.navy,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                    ),
                     decoration: const InputDecoration(
                       hintText: "Nom de la prise (ex : Lampe salon)",
-                      hintStyle: TextStyle(color: OtioColors.dotInactive),
+                      hintStyle: TextStyle(color: AppColors.dotInactive),
                       enabledBorder: UnderlineInputBorder(
-                          borderSide: BorderSide(color: OtioColors.border)),
+                        borderSide: BorderSide(color: AppColors.border),
+                      ),
                       focusedBorder: UnderlineInputBorder(
-                          borderSide:
-                              BorderSide(color: OtioColors.navy, width: 1.5)),
+                        borderSide: BorderSide(color: AppColors.navy, width: 1.5),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 22),
@@ -838,11 +954,14 @@ class _PersonalizePlugPageState extends State<PersonalizePlugPage> {
                         width: 90,
                         height: 90,
                         decoration: BoxDecoration(
-                          color: OtioColors.swatches[_colorIdx],
+                          color: AppColors.swatches[_colorIdx],
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Icon(PlugConfig.icons[_iconIdx],
-                            color: OtioColors.navy, size: 46),
+                        child: Icon(
+                          PlugConfig.icons[0],
+                          color: AppColors.navy,
+                          size: 46,
+                        ),
                       ),
                     ),
                   ),
@@ -856,16 +975,19 @@ class _PersonalizePlugPageState extends State<PersonalizePlugPage> {
                             onTap: _pickIcon,
                             child: Container(
                               decoration: BoxDecoration(
-                                color: OtioColors.swatchBg,
+                                color: AppColors.swatchBg,
                                 borderRadius: BorderRadius.circular(4),
                               ),
-                              child: const Icon(Icons.photo_camera_rounded,
-                                  color: OtioColors.magenta, size: 24),
+                              child: const Icon(
+                                Icons.photo_camera_rounded,
+                                color: AppColors.magenta,
+                                size: 24,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                      ...List.generate(OtioColors.swatches.length, (i) {
+                      ...List.generate(AppColors.swatches.length, (i) {
                         return Expanded(
                           child: Padding(
                             padding: const EdgeInsets.only(left: 8),
@@ -875,11 +997,13 @@ class _PersonalizePlugPageState extends State<PersonalizePlugPage> {
                                 onTap: () => setState(() => _colorIdx = i),
                                 child: Container(
                                   decoration: BoxDecoration(
-                                    color: OtioColors.swatches[i],
+                                    color: AppColors.swatches[i],
                                     borderRadius: BorderRadius.circular(4),
                                     border: i == _colorIdx
                                         ? Border.all(
-                                            color: OtioColors.navy, width: 2.2)
+                                            color: AppColors.navy,
+                                            width: 2.2,
+                                          )
                                         : null,
                                   ),
                                 ),
@@ -891,23 +1015,31 @@ class _PersonalizePlugPageState extends State<PersonalizePlugPage> {
                     ],
                   ),
                   const SizedBox(height: 28),
-                  const OtioSectionHeader(
-                      icon: Icons.home_outlined, title: "Groupe"),
+                  const AppSectionHeader(
+                    icon: Icons.home_outlined,
+                    title: "Groupe",
+                  ),
                   const SizedBox(height: 12),
                   Container(
                     decoration: const BoxDecoration(
-                        border: Border(
-                            bottom: BorderSide(color: OtioColors.border))),
+                      border: Border(
+                        bottom: BorderSide(color: AppColors.border),
+                      ),
+                    ),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
                         value: _group,
                         isExpanded: true,
-                        icon: const Icon(Icons.arrow_drop_down_rounded,
-                            color: OtioColors.magenta, size: 28),
+                        icon: const Icon(
+                          Icons.arrow_drop_down_rounded,
+                          color: AppColors.magenta,
+                          size: 28,
+                        ),
                         style: const TextStyle(
-                            color: OtioColors.navy,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w500),
+                          color: AppColors.navy,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                        ),
                         items: PlugConfig.groups
                             .map((g) =>
                                 DropdownMenuItem(value: g, child: Text(g)))
@@ -919,9 +1051,10 @@ class _PersonalizePlugPageState extends State<PersonalizePlugPage> {
                     ),
                   ),
                   const SizedBox(height: 28),
-                  const OtioSectionHeader(
-                      icon: Icons.bluetooth_rounded,
-                      title: "Adresse Bluetooth"),
+                  const AppSectionHeader(
+                    icon: Icons.bluetooth_rounded,
+                    title: "Adresse Bluetooth",
+                  ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: _macCtrl,
@@ -930,114 +1063,137 @@ class _PersonalizePlugPageState extends State<PersonalizePlugPage> {
                     textCapitalization: TextCapitalization.characters,
                     inputFormatters: [MacAddressInputFormatter()],
                     style: const TextStyle(
-                        color: OtioColors.navy,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.9),
+                      color: AppColors.navy,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.9,
+                    ),
                     decoration: const InputDecoration(
                       prefixIcon: Padding(
                         padding: EdgeInsets.only(right: 6),
-                        child: Text("MAC :",
-                            style: TextStyle(
-                                color: OtioColors.magenta,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14)),
+                        child: Text(
+                          "MAC :",
+                          style: TextStyle(
+                            color: AppColors.magenta,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
                       ),
                       prefixIconConstraints:
                           BoxConstraints(minWidth: 0, minHeight: 0),
                       hintText: "5C:XX:XX:XX:XX:XX",
                       hintStyle: TextStyle(
-                          color: OtioColors.dotInactive,
-                          fontWeight: FontWeight.w500),
+                        color: AppColors.dotInactive,
+                        fontWeight: FontWeight.w500,
+                      ),
                       enabledBorder: UnderlineInputBorder(
-                          borderSide: BorderSide(color: OtioColors.border)),
+                        borderSide: BorderSide(color: AppColors.border),
+                      ),
                       focusedBorder: UnderlineInputBorder(
-                          borderSide:
-                              BorderSide(color: OtioColors.navy, width: 1.5)),
+                        borderSide:
+                            BorderSide(color: AppColors.navy, width: 1.5),
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: _scanning ? null : _startScan,
-                      icon: _scanning
-                          ? const SizedBox(
-                              width: 15,
-                              height: 15,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: OtioColors.magenta))
-                          : const Icon(Icons.bluetooth_searching_rounded,
-                              color: OtioColors.magenta, size: 19),
-                      label: Text(
-                        _scanning
-                            ? "Recherche en cours (5 s)..."
-                            : "Rechercher la prise en Bluetooth",
-                        style: const TextStyle(
-                            color: OtioColors.navy,
+                  if (widget.allowBluetoothScan) ...[
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: _scanning ? null : _startScan,
+                        icon: _scanning
+                            ? const SizedBox(
+                                width: 15,
+                                height: 15,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.magenta,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.bluetooth_searching_rounded,
+                                color: AppColors.magenta,
+                                size: 19,
+                              ),
+                        label: Text(
+                          _scanning
+                              ? "Recherche en cours (5 s)..."
+                              : "Rechercher la prise en Bluetooth",
+                          style: const TextStyle(
+                            color: AppColors.navy,
                             fontSize: 13.5,
-                            fontWeight: FontWeight.w600),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                  if (_results.isNotEmpty)
-                    Container(
-                      decoration: BoxDecoration(
-                        color: OtioColors.background,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: OtioColors.border),
-                      ),
-                      child: Column(
-                        children: _results.take(6).map((r) {
-                          final label = r.advertisementData.advName.isNotEmpty
-                              ? r.advertisementData.advName
-                              : r.device.platformName;
-                          final mac = MacAddressInputFormatter.formatString(
-                              r.device.remoteId.str);
-                          final otio = _isOtio(r);
-                          return ListTile(
-                            dense: true,
-                            leading: Icon(
-                              otio
-                                  ? Icons.power_rounded
-                                  : Icons.bluetooth_rounded,
-                              color: otio
-                                  ? OtioColors.magenta
-                                  : OtioColors.textSecondary,
-                              size: 20,
-                            ),
-                            title: Text(
+                    if (_results.isNotEmpty)
+                      Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.background,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Column(
+                          children: _results.take(6).map((r) {
+                            final label = r.advertisementData.advName.isNotEmpty
+                                ? r.advertisementData.advName
+                                : r.device.platformName;
+                            final mac = MacAddressInputFormatter.formatString(
+                              r.device.remoteId.str,
+                            );
+                            final isBeewi = _isBeewi(r);
+                            return ListTile(
+                              dense: true,
+                              leading: Icon(
+                                isBeewi
+                                    ? Icons.power_rounded
+                                    : Icons.bluetooth_rounded,
+                                color: isBeewi
+                                    ? AppColors.magenta
+                                    : AppColors.textSecondary,
+                                size: 20,
+                              ),
+                              title: Text(
                                 label.isNotEmpty ? label : "Appareil BLE",
                                 style: const TextStyle(
-                                    color: OtioColors.navy,
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w600)),
-                            subtitle: Text(
-                                "MAC : $mac${otio ? ' • OTIO détectée' : ''}",
-                                style: const TextStyle(fontSize: 11.5)),
-                            trailing: const Icon(Icons.chevron_right_rounded,
-                                color: OtioColors.magenta),
-                            onTap: () {
-                              FlutterBluePlus.stopScan().catchError((_) {});
-                              setState(() {
-                                _macCtrl.text = mac;
-                                _scanning = false;
-                              });
-                            },
-                          );
-                        }).toList(),
+                                  color: AppColors.navy,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              subtitle: Text(
+                                "MAC : $mac${isBeewi ? ' • Prise détectée' : ''}",
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
+                              trailing: const Icon(
+                                Icons.chevron_right_rounded,
+                                color: AppColors.magenta,
+                              ),
+                              onTap: () {
+                                FlutterBluePlus.stopScan().catchError((_) {});
+                                setState(() {
+                                  _macCtrl.text = mac;
+                                  _scanning = false;
+                                });
+                              },
+                            );
+                          }).toList(),
+                        ),
                       ),
-                    ),
+                  ],
                 ],
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(26, 8, 26, 20),
-              child: OtioOutlinedButton(
-                  label: "Suivant",
-                  minWidth: double.infinity,
-                  height: 46,
-                  onPressed: _submit),
+              child: AppOutlinedButton(
+                label: "Suivant",
+                minWidth: double.infinity,
+                height: 46,
+                onPressed: _submit,
+              ),
             ),
           ],
         ),
@@ -1072,13 +1228,12 @@ class _PlugControlPageState extends State<PlugControlPage> {
   BluetoothCharacteristic? charRelay, charTime, charMode, charSlots;
   bool isConnected = false, isConnecting = false, isPlugOn = false;
   int activeMode = 0, _heroPage = 0;
-  String statusMessage = "";
   String? lastSyncText;
 
   late Timer _clockTimer;
   DateTime _now = DateTime.now();
-  TimeOfDay startTime = const TimeOfDay(hour: 17, minute: 0);
-  TimeOfDay endTime = const TimeOfDay(hour: 23, minute: 0);
+  TimeOfDay startTime = const TimeOfDay(hour: 8, minute: 0);
+  TimeOfDay endTime = const TimeOfDay(hour: 12, minute: 0);
   List<bool> selectedDays = List.filled(7, true);
   static const List<String> _dayLetters = ["L", "M", "M", "J", "V", "S", "D"];
 
@@ -1093,6 +1248,7 @@ class _PlugControlPageState extends State<PlugControlPage> {
 
   @override
   void dispose() {
+    TopPopupBanner.dismiss();
     _clockTimer.cancel();
     _connSub?.cancel();
     _macCtrl.dispose();
@@ -1104,6 +1260,7 @@ class _PlugControlPageState extends State<PlugControlPage> {
 
   String _two(int n) => n.toString().padLeft(2, '0');
   String _fmt(TimeOfDay t) => "${_two(t.hour)}:${_two(t.minute)}";
+
   TimeOfDay _round10(TimeOfDay t) {
     final m = ((t.hour * 60 + t.minute) ~/ 10).clamp(0, 143) * 10;
     return TimeOfDay(hour: m ~/ 60, minute: m % 60);
@@ -1114,22 +1271,28 @@ class _PlugControlPageState extends State<PlugControlPage> {
     if (c == 7) return "Tous les jours";
     if (c == 0) return "Aucun jour";
     const names = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
-    return [for (int i = 0; i < 7; i++) if (selectedDays[i]) names[i]].join(" ");
+    return [for (int i = 0; i < 7; i++) if (selectedDays[i]) names[i]]
+        .join(" ");
+  }
+
+  void _notify(String msg, {bool error = false}) {
+    if (!mounted) return;
+    TopPopupBanner.show(context, msg, isError: error);
   }
 
   Future<void> _loadConfig() async {
     final p = await SharedPreferences.getInstance();
-    final mac =
-        MacAddressInputFormatter.formatString(p.getString("otio_saved_mac") ?? "");
+    final mac = MacAddressInputFormatter.formatString(
+      p.getString("otio_saved_mac") ?? "",
+    );
     if (!mounted) return;
     setState(() {
       _config = PlugConfig(
         name: p.getString("otio_device_name") ?? "Prise connectée",
         group: p.getString("otio_device_group") ?? "Ma maison",
         colorIndex: (p.getInt("otio_tile_color_index") ?? 0)
-            .clamp(0, OtioColors.swatches.length - 1),
-        iconIndex: (p.getInt("otio_icon_index") ?? 0)
-            .clamp(0, PlugConfig.icons.length - 1),
+            .clamp(0, AppColors.swatches.length - 1),
+        iconIndex: 0,
         mac: mac,
       );
       _macCtrl.text = mac;
@@ -1142,7 +1305,7 @@ class _PlugControlPageState extends State<PlugControlPage> {
     await p.setString("otio_device_name", c.name);
     await p.setString("otio_device_group", c.group);
     await p.setInt("otio_tile_color_index", c.colorIndex);
-    await p.setInt("otio_icon_index", c.iconIndex);
+    await p.setInt("otio_icon_index", 0);
   }
 
   Future<void> _applyConfig(PlugConfig? u) async {
@@ -1153,7 +1316,9 @@ class _PlugControlPageState extends State<PlugControlPage> {
       _config = u;
       _macCtrl.text = u.mac;
     });
-    if (!isConnected && OtioBle.macRegex.hasMatch(u.mac)) await connectPlug();
+    if (!isConnected && BeewiBle.macRegex.hasMatch(u.mac)) {
+      await connectPlug();
+    }
   }
 
   Future<void> _openAddObject() async {
@@ -1163,31 +1328,46 @@ class _PlugControlPageState extends State<PlugControlPage> {
     await _applyConfig(u);
   }
 
-  Future<void> _openPersonalize() async {
+  Future<void> _openSearchEquipment() async {
+    if (!await ensureBluetoothOn(context) || !mounted) return;
     final u = await Navigator.of(context).push<PlugConfig>(
       MaterialPageRoute(
-          builder: (_) => PersonalizePlugPage(initialConfig: _config)),
+        builder: (_) => PersonalizePlugPage(
+          initialConfig: _config,
+          allowBluetoothScan: true,
+          autoStartScan: true,
+        ),
+      ),
     );
     await _applyConfig(u);
   }
 
-  Future<void> connectPlug() async {
+  Future<void> _openPersonalize() async {
+    final u = await Navigator.of(context).push<PlugConfig>(
+      MaterialPageRoute(
+        builder: (_) => PersonalizePlugPage(
+          initialConfig: _config,
+          allowBluetoothScan: false,
+        ),
+      ),
+    );
+    await _applyConfig(u);
+  }
+
+  Future<bool> connectPlug() async {
     final mac = MacAddressInputFormatter.formatString(_macCtrl.text.trim());
     _macCtrl.text = mac;
-    if (!OtioBle.macRegex.hasMatch(mac)) {
-      _snack("Adresse MAC incomplète (ex : 5C:XX:XX:XX:XX:XX).", error: true);
+    if (!BeewiBle.macRegex.hasMatch(mac)) {
+      _notify("Adresse MAC incomplète (ex : 5C:XX:XX:XX:XX:XX).", error: true);
       _macFocus.requestFocus();
-      return;
+      return false;
     }
-    if (!await ensureBluetoothOn(context) || !mounted) return;
+    if (!await ensureBluetoothOn(context) || !mounted) return false;
     _config = _config.copyWith(mac: mac);
     await _saveConfig(_config);
     if (mounted) FocusScope.of(context).unfocus();
 
-    setState(() {
-      isConnecting = true;
-      statusMessage = "Connexion à $mac...";
-    });
+    setState(() => isConnecting = true);
 
     try {
       await _connSub?.cancel();
@@ -1205,8 +1385,8 @@ class _PlugControlPageState extends State<PlugControlPage> {
           setState(() {
             isConnected = isConnecting = false;
             charRelay = charTime = charMode = charSlots = null;
-            statusMessage = "Connexion Bluetooth perdue.";
           });
+          _notify("Connexion Bluetooth perdue.", error: true);
         }
       });
 
@@ -1214,22 +1394,20 @@ class _PlugControlPageState extends State<PlugControlPage> {
       for (final s in services) {
         for (final c in s.characteristics) {
           final id = c.uuid.toString().toLowerCase();
-          if (id == OtioBle.uuidRelay) charRelay = c;
-          if (id == OtioBle.uuidLocalTime) charTime = c;
-          if (id == OtioBle.uuidProfileMode) charMode = c;
-          if (id == OtioBle.uuidTimeSlots) charSlots = c;
+          if (id == BeewiBle.uuidRelay) charRelay = c;
+          if (id == BeewiBle.uuidLocalTime) charTime = c;
+          if (id == BeewiBle.uuidProfileMode) charMode = c;
+          if (id == BeewiBle.uuidTimeSlots) charSlots = c;
         }
       }
 
       if (charRelay == null) {
         await _connSub?.cancel();
         await device?.disconnect();
-        if (!mounted) return;
-        setState(() {
-          isConnecting = isConnected = false;
-          statusMessage = "Prise OTIO non reconnue sur cette adresse MAC.";
-        });
-        return;
+        if (!mounted) return false;
+        setState(() => isConnecting = isConnected = false);
+        _notify("Prise non reconnue sur cette adresse MAC.", error: true);
+        return false;
       }
 
       try {
@@ -1246,27 +1424,31 @@ class _PlugControlPageState extends State<PlugControlPage> {
         try {
           final v = await charSlots!.read();
           if (v.length >= 6 && v[1] >= 1 && v[2] <= 143 && v[4] <= 143) {
-            startTime = TimeOfDay(hour: (v[2] * 10) ~/ 60, minute: (v[2] * 10) % 60);
-            endTime = TimeOfDay(hour: (v[4] * 10) ~/ 60, minute: (v[4] * 10) % 60);
+            startTime =
+                TimeOfDay(hour: (v[2] * 10) ~/ 60, minute: (v[2] * 10) % 60);
+            endTime =
+                TimeOfDay(hour: (v[4] * 10) ~/ 60, minute: (v[4] * 10) % 60);
             final mask = v[3] & 0x7F;
             selectedDays = List.generate(7, (i) => (mask & (1 << i)) != 0);
           }
         } catch (_) {}
       }
 
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() {
         isConnected = true;
         isConnecting = false;
-        statusMessage = "";
       });
-      _snack("Connecté à MAC : $mac");
+      _notify("Connecté à MAC : $mac");
+      return true;
     } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        isConnected = isConnecting = false;
-        statusMessage = "Impossible de se connecter : $e";
-      });
+      if (!mounted) return false;
+      setState(() => isConnected = isConnecting = false);
+      final txt = e.toString().contains('133')
+          ? "Impossible de se connecter (erreur Bluetooth 133). Réessayez."
+          : "Impossible de se connecter : $e";
+      _notify(txt, error: true);
+      return false;
     }
   }
 
@@ -1277,8 +1459,8 @@ class _PlugControlPageState extends State<PlugControlPage> {
     setState(() {
       isConnected = isConnecting = false;
       charRelay = charTime = charMode = charSlots = null;
-      statusMessage = "";
     });
+    _notify("Prise déconnectée.");
   }
 
   Future<void> togglePlug(bool value) async {
@@ -1287,7 +1469,7 @@ class _PlugControlPageState extends State<PlugControlPage> {
       await charRelay!.write([value ? 1 : 0]);
       if (mounted) setState(() => isPlugOn = value);
     } catch (e) {
-      _snack("Erreur ON/OFF : $e", error: true);
+      _notify("Erreur ON/OFF : $e", error: true);
     }
   }
 
@@ -1299,26 +1481,36 @@ class _PlugControlPageState extends State<PlugControlPage> {
           "${_two(n.hour)}${_two(n.minute)}${_two(n.second)}";
       await charTime!.write(ascii.encode(str));
       if (!mounted) return;
-      setState(() => lastSyncText = "Synchronisée à ${_two(n.hour)}:${_two(n.minute)}");
-      _snack("Horloge synchronisée (${_two(n.hour)}:${_two(n.minute)})");
+      setState(
+        () => lastSyncText = "Synchronisée à ${_two(n.hour)}:${_two(n.minute)}",
+      );
+      _notify("Horloge synchronisée (${_two(n.hour)}:${_two(n.minute)})");
     } catch (e) {
-      _snack("Erreur horloge : $e", error: true);
+      _notify("Erreur horloge : $e", error: true);
     }
   }
 
-  Future<void> sendSchedule() async {
-    if (charSlots == null) return;
+  Future<bool> sendSchedule({
+    TimeOfDay? customStart,
+    TimeOfDay? customEnd,
+    List<bool>? customDays,
+  }) async {
+    if (charSlots == null) return false;
+    final sTime = customStart ?? startTime;
+    final eTime = customEnd ?? endTime;
+    final days = customDays ?? selectedDays;
+
     try {
       int mask = 0;
       for (int i = 0; i < 7; i++) {
-        if (selectedDays[i]) mask |= (1 << i);
+        if (days[i]) mask |= (1 << i);
       }
       if (mask == 0) {
-        _snack("Sélectionnez au moins un jour.", error: true);
-        return;
+        _notify("Sélectionnez au moins un jour.", error: true);
+        return false;
       }
-      final sByte = ((startTime.hour * 60 + startTime.minute) ~/ 10).clamp(0, 143);
-      final eByte = ((endTime.hour * 60 + endTime.minute) ~/ 10).clamp(0, 143);
+      final sByte = ((sTime.hour * 60 + sTime.minute) ~/ 10).clamp(0, 143);
+      final eByte = ((eTime.hour * 60 + eTime.minute) ~/ 10).clamp(0, 143);
       final flags = mask | 0x80;
       final buf = List.filled(58, 0)
         ..[0] = 2
@@ -1329,10 +1521,19 @@ class _PlugControlPageState extends State<PlugControlPage> {
         ..[5] = flags;
       await charSlots!.write(buf, allowLongWrite: true);
       if (charMode != null) await charMode!.write([2]);
-      if (mounted) setState(() => activeMode = 2);
-      _snack("Programmation enregistrée et activée !");
+      if (mounted) {
+        setState(() {
+          startTime = sTime;
+          endTime = eTime;
+          selectedDays = List<bool>.from(days);
+          activeMode = 2;
+        });
+      }
+      _notify("Programmation enregistrée et activée !");
+      return true;
     } catch (e) {
-      _snack("Erreur calendrier : $e", error: true);
+      _notify("Erreur calendrier : $e", error: true);
+      return false;
     }
   }
 
@@ -1341,37 +1542,213 @@ class _PlugControlPageState extends State<PlugControlPage> {
     try {
       await charMode!.write([0]);
       if (mounted) setState(() => activeMode = 0);
-      _snack("Programmation désactivée (mode manuel).");
+      _notify("Programmation désactivée (mode manuel).");
     } catch (e) {
-      _snack("Erreur : $e", error: true);
+      _notify("Erreur : $e", error: true);
     }
   }
 
-  void _snack(String msg, {bool error = false}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
-      backgroundColor: error ? OtioColors.danger : OtioColors.navy,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-    ));
-  }
+  /// Panneau coulissant de réglage de la plage horaire (engrenage carte verte)
+  Future<void> _openScheduleSlide() async {
+    TimeOfDay tempStart = startTime;
+    TimeOfDay tempEnd = endTime;
+    List<bool> tempDays = List<bool>.from(selectedDays);
 
-  Future<void> _pickTime(bool isStart) async {
-    final t = await showTimePicker(
+    await showModalBottomSheet<void>(
       context: context,
-      initialTime: isStart ? startTime : endTime,
-      builder: (ctx, child) => MediaQuery(
-        data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: const Color.fromRGBO(35, 38, 77, 0.45),
+      builder: (ctx) => StatefulBuilder(
+        builder: (modalCtx, setModalState) {
+          final rStart = _round10(tempStart);
+          final rEnd = _round10(tempEnd);
+          final rounded = tempStart.minute % 10 != 0 || tempEnd.minute % 10 != 0;
+
+          Future<void> pick(bool isStart) async {
+            final t = await showTimePicker(
+              context: modalCtx,
+              initialTime: isStart ? tempStart : tempEnd,
+              builder: (c, child) => MediaQuery(
+                data: MediaQuery.of(c).copyWith(alwaysUse24HourFormat: true),
+                child: child!,
+              ),
+            );
+            if (t != null) {
+              setModalState(() => isStart ? tempStart = t : tempEnd = t);
+            }
+          }
+
+          return Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 22, 20, 14),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const AppSectionHeader(
+                            icon: Icons.calendar_month_rounded,
+                            title: "Plage horaire",
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            "Pas de 10 minutes stocké dans la prise.",
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: List.generate(7, (i) {
+                              final active = tempDays[i];
+                              return GestureDetector(
+                                onTap: () => setModalState(
+                                  () => tempDays[i] = !tempDays[i],
+                                ),
+                                child: Container(
+                                  width: 36,
+                                  height: 36,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: active
+                                        ? AppColors.navy
+                                        : Colors.white,
+                                    border: Border.all(
+                                      color: active
+                                          ? AppColors.navy
+                                          : AppColors.border,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    _dayLetters[i],
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: active
+                                          ? Colors.white
+                                          : AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }),
+                          ),
+                          const SizedBox(height: 18),
+                          Row(
+                            children: [
+                              _timeBox(
+                                "Allumage",
+                                tempStart,
+                                () => pick(true),
+                              ),
+                              const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 12),
+                                child: Icon(
+                                  Icons.arrow_forward_rounded,
+                                  color: AppColors.magenta,
+                                  size: 20,
+                                ),
+                              ),
+                              _timeBox(
+                                "Extinction",
+                                tempEnd,
+                                () => pick(false),
+                              ),
+                            ],
+                          ),
+                          if (rounded) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              "Arrondi envoyé : ${_fmt(rStart)} → ${_fmt(rEnd)}",
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.warning,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 18),
+                          AppOutlinedButton(
+                            label: "Enregistrer la programmation",
+                            minWidth: double.infinity,
+                            height: 44,
+                            onPressed: isConnected
+                                ? () async {
+                                    final ok = await sendSchedule(
+                                      customStart: tempStart,
+                                      customEnd: tempEnd,
+                                      customDays: tempDays,
+                                    );
+                                    if (ok && modalCtx.mounted) {
+                                      Navigator.of(modalCtx).pop();
+                                    }
+                                  }
+                                : null,
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (!isConnected) ...[
+                      const SizedBox(height: 16),
+                      _magentaBtn(
+                        isConnecting
+                            ? "Connexion en cours..."
+                            : "Connecter la prise",
+                        Icons.bluetooth_rounded,
+                        isConnecting
+                            ? null
+                            : () async {
+                                setModalState(() {});
+                                await connectPlug();
+                                if (modalCtx.mounted) setModalState(() {});
+                              },
+                        spin: isConnecting,
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    IconButton(
+                      onPressed: () => Navigator.of(modalCtx).pop(),
+                      tooltip: "Annuler",
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: AppColors.textSecondary,
+                        size: 32,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
-    if (t != null && mounted) {
-      setState(() => isStart ? startTime = t : endTime = t);
-    }
   }
 
-  Widget _hero(Color bg, String title, String sub, {Widget? logo}) {
+  Widget _hero(
+    Color bg,
+    String title,
+    String sub, {
+    required VoidCallback onSettingsTap,
+    Widget? logo,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Container(
@@ -1388,32 +1765,39 @@ class _PlugControlPageState extends State<PlugControlPage> {
         ),
         child: Stack(
           children: [
-            if (logo != null) Positioned(right: 18, top: 22, child: logo),
+            if (logo != null) Positioned(right: 20, top: 14, child: logo),
             Padding(
               padding: const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Text(title,
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                          height: 1.15)),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      height: 1.15,
+                    ),
+                  ),
                   const SizedBox(height: 6),
-                  Text(sub,
-                      style: const TextStyle(
-                          color: Color(0xFFE9EEF5),
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500)),
+                  Text(
+                    sub,
+                    style: const TextStyle(
+                      color: Color(0xFFE9EEF5),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   Container(
                     width: 42,
                     height: 3.5,
                     decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(2)),
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ],
               ),
@@ -1422,9 +1806,12 @@ class _PlugControlPageState extends State<PlugControlPage> {
               right: 8,
               bottom: 8,
               child: IconButton(
-                onPressed: _openPersonalize,
-                icon: const Icon(Icons.settings_rounded,
-                    color: Colors.white, size: 24),
+                onPressed: onSettingsTap,
+                icon: const Icon(
+                  Icons.settings_rounded,
+                  color: Colors.white,
+                  size: 24,
+                ),
               ),
             ),
           ],
@@ -1433,9 +1820,15 @@ class _PlugControlPageState extends State<PlugControlPage> {
     );
   }
 
-  Widget _row(Color tile, IconData icon, Color iconColor, String title,
-      String sub, Widget trailing,
-      {VoidCallback? onTap}) {
+  Widget _row(
+    Color tile,
+    IconData icon,
+    Color iconColor,
+    String title,
+    String sub,
+    Widget trailing, {
+    VoidCallback? onTap,
+  }) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(6),
@@ -1447,7 +1840,9 @@ class _PlugControlPageState extends State<PlugControlPage> {
               width: 52,
               height: 52,
               decoration: BoxDecoration(
-                  color: tile, borderRadius: BorderRadius.circular(7)),
+                color: tile,
+                borderRadius: BorderRadius.circular(7),
+              ),
               child: Icon(icon, color: iconColor, size: 28),
             ),
             const SizedBox(width: 14),
@@ -1455,17 +1850,24 @@ class _PlugControlPageState extends State<PlugControlPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title,
-                      style: TextStyle(
-                          color: isConnected
-                              ? OtioColors.navy
-                              : OtioColors.textSecondary,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600)),
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: isConnected
+                          ? AppColors.navy
+                          : AppColors.textSecondary,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   const SizedBox(height: 2),
-                  Text(sub,
-                      style: const TextStyle(
-                          color: OtioColors.textSecondary, fontSize: 12.5)),
+                  Text(
+                    sub,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12.5,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -1485,19 +1887,27 @@ class _PlugControlPageState extends State<PlugControlPage> {
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: const BoxDecoration(
             border: Border(
-                bottom: BorderSide(color: OtioColors.border, width: 1.3)),
+              bottom: BorderSide(color: AppColors.border, width: 1.3),
+            ),
           ),
           child: Column(
             children: [
-              Text(label,
-                  style: const TextStyle(
-                      fontSize: 11.5, color: OtioColors.textSecondary)),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
               const SizedBox(height: 2),
-              Text(_fmt(time),
-                  style: const TextStyle(
-                      fontSize: 21,
-                      fontWeight: FontWeight.w700,
-                      color: OtioColors.navy)),
+              Text(
+                _fmt(time),
+                style: const TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.navy,
+                ),
+              ),
             ],
           ),
         ),
@@ -1505,14 +1915,18 @@ class _PlugControlPageState extends State<PlugControlPage> {
     );
   }
 
-  Widget _magentaBtn(String label, IconData icon, VoidCallback? onPressed,
-      {bool spin = false}) {
+  Widget _magentaBtn(
+    String label,
+    IconData icon,
+    VoidCallback? onPressed, {
+    bool spin = false,
+  }) {
     return SizedBox(
       width: double.infinity,
       height: 52,
       child: ElevatedButton(
         style: ElevatedButton.styleFrom(
-          backgroundColor: OtioColors.magenta,
+          backgroundColor: AppColors.magenta,
           foregroundColor: Colors.white,
           elevation: 1,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
@@ -1522,15 +1936,19 @@ class _PlugControlPageState extends State<PlugControlPage> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label,
-                style:
-                    const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+            ),
             spin
                 ? const SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Colors.white))
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
                 : Icon(icon, size: 24),
           ],
         ),
@@ -1543,74 +1961,89 @@ class _PlugControlPageState extends State<PlugControlPage> {
       backgroundColor: Colors.white,
       child: Column(
         children: [
-          SizedBox(
-            height: 185,
-            width: double.infinity,
-            child: Stack(
-              children: [
-                Align(
-                  alignment: Alignment.topCenter,
-                  child: ClipPath(
-                    clipper: _RibbonClipper(),
-                    child: Container(
-                      width: 122,
-                      height: 148,
-                      color: OtioColors.navy,
-                      padding: const EdgeInsets.only(bottom: 18),
-                      alignment: Alignment.bottomCenter,
-                      child: const OtioBrandLogo(onDark: true, fontSize: 23),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 6,
-                  child: Column(
-                    children: [
-                      Text(isConnected ? "Prise connectée" : "Prise hors ligne",
-                          style: TextStyle(
-                              color: isConnected
-                                  ? OtioColors.magenta
-                                  : OtioColors.textSecondary,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600)),
-                      if (_config.mac.isNotEmpty)
-                        Text("MAC : ${_config.mac}",
-                            style: const TextStyle(
-                                color: OtioColors.navy,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w500)),
-                    ],
-                  ),
-                ),
-              ],
+          // Ruban bleu nuit centré avec nouveau logo Beewi Control + statut & MAC décalés dessous
+          ClipPath(
+            clipper: _RibbonClipper(),
+            child: Container(
+              width: 132,
+              height: 162,
+              color: AppColors.navy,
+              padding: const EdgeInsets.only(top: 16, bottom: 20),
+              alignment: Alignment.center,
+              child: const BeewiBrandLogo(scale: 1.05),
             ),
           ),
-          const Divider(color: OtioColors.border, height: 1),
+          const SizedBox(height: 14),
+          Text(
+            isConnected ? "Prise connectée" : "Prise hors ligne",
+            style: TextStyle(
+              color: isConnected ? AppColors.magenta : AppColors.textSecondary,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (_config.mac.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(
+              "MAC : ${_config.mac}",
+              style: const TextStyle(
+                color: AppColors.navy,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          const Divider(color: AppColors.border, height: 1),
           ListTile(
-            leading: const Icon(Icons.add_circle_outline_rounded,
-                color: OtioColors.magenta),
-            title: const Text("Ajouter un objet",
-                style: TextStyle(color: OtioColors.navy)),
-            trailing: const Icon(Icons.chevron_right_rounded,
-                color: OtioColors.magenta),
+            leading: const Icon(
+              Icons.add_circle_outline_rounded,
+              color: AppColors.magenta,
+            ),
+            title: const Text(
+              "Ajouter un objet",
+              style: TextStyle(color: AppColors.navy),
+            ),
+            trailing: const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.magenta,
+            ),
             onTap: () {
               Navigator.of(context).pop();
               _openAddObject();
             },
           ),
           ListTile(
-            leading: const Icon(Icons.tune_rounded, color: OtioColors.navy),
-            title: const Text("Personnaliser la prise",
-                style: TextStyle(color: OtioColors.navy)),
+            leading: const Icon(
+              Icons.bluetooth_searching_rounded,
+              color: AppColors.magenta,
+            ),
+            title: const Text(
+              "Rechercher un équipement",
+              style: TextStyle(color: AppColors.navy),
+            ),
+            trailing: const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.magenta,
+            ),
+            onTap: () {
+              Navigator.of(context).pop();
+              _openSearchEquipment();
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.tune_rounded, color: AppColors.navy),
+            title: const Text(
+              "Personnaliser la prise",
+              style: TextStyle(color: AppColors.navy),
+            ),
             onTap: () {
               Navigator.of(context).pop();
               _openPersonalize();
             },
           ),
           ListTile(
-            leading: const Icon(Icons.sync_rounded, color: OtioColors.navy),
+            leading: const Icon(Icons.sync_rounded, color: AppColors.navy),
             title: const Text("Synchroniser l'horloge"),
             enabled: isConnected,
             onTap: () {
@@ -1619,8 +2052,10 @@ class _PlugControlPageState extends State<PlugControlPage> {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.pause_circle_outline_rounded,
-                color: OtioColors.navy),
+            leading: const Icon(
+              Icons.pause_circle_outline_rounded,
+              color: AppColors.navy,
+            ),
             title: const Text("Repasser en mode manuel"),
             enabled: isConnected,
             onTap: () {
@@ -1628,14 +2063,15 @@ class _PlugControlPageState extends State<PlugControlPage> {
               disableSchedule();
             },
           ),
-          const Divider(color: OtioColors.border, height: 1),
+          const Divider(color: AppColors.border, height: 1),
           ListTile(
             leading: Icon(
               isConnected ? Icons.link_off_rounded : Icons.bluetooth_rounded,
-              color: isConnected ? OtioColors.danger : OtioColors.magenta,
+              color: isConnected ? AppColors.danger : AppColors.magenta,
             ),
             title: Text(
-                isConnected ? "Déconnecter la prise" : "Connecter la prise"),
+              isConnected ? "Déconnecter la prise" : "Connecter la prise",
+            ),
             onTap: () {
               Navigator.of(context).pop();
               isConnected ? disconnectPlug() : connectPlug();
@@ -1648,11 +2084,10 @@ class _PlugControlPageState extends State<PlugControlPage> {
 
   @override
   Widget build(BuildContext context) {
-    final hasMac = OtioBle.macRegex.hasMatch(_macCtrl.text.trim());
-    final plugColor = OtioColors.swatches[_config.colorIndex];
+    final hasMac = BeewiBle.macRegex.hasMatch(_macCtrl.text.trim());
+    final plugColor = AppColors.swatches[_config.colorIndex];
     final rStart = _round10(startTime);
     final rEnd = _round10(endTime);
-    final rounded = startTime.minute % 10 != 0 || endTime.minute % 10 != 0;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -1665,18 +2100,23 @@ class _PlugControlPageState extends State<PlugControlPage> {
               child: Row(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.menu_rounded,
-                        color: OtioColors.navy, size: 28),
+                    icon: const Icon(
+                      Icons.menu_rounded,
+                      color: AppColors.navy,
+                      size: 28,
+                    ),
                     onPressed: () => _scaffoldKey.currentState?.openDrawer(),
                   ),
                   const Spacer(),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: OtioColors.border),
+                      border: Border.all(color: AppColors.border),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -1687,10 +2127,10 @@ class _PlugControlPageState extends State<PlugControlPage> {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: isConnected
-                                ? OtioColors.magenta
+                                ? AppColors.magenta
                                 : (isConnecting
-                                    ? OtioColors.amber
-                                    : OtioColors.dotInactive),
+                                    ? AppColors.amber
+                                    : AppColors.dotInactive),
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -1699,9 +2139,10 @@ class _PlugControlPageState extends State<PlugControlPage> {
                               ? "Connectée"
                               : (isConnecting ? "Connexion..." : "Hors ligne"),
                           style: const TextStyle(
-                              color: OtioColors.navy,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600),
+                            color: AppColors.navy,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ],
                     ),
@@ -1722,8 +2163,8 @@ class _PlugControlPageState extends State<PlugControlPage> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: _heroPage == i
-                          ? OtioColors.magenta
-                          : OtioColors.dotInactive,
+                          ? AppColors.magenta
+                          : AppColors.dotInactive,
                     ),
                   ),
                 ),
@@ -1740,19 +2181,21 @@ class _PlugControlPageState extends State<PlugControlPage> {
                       onPageChanged: (i) => setState(() => _heroPage = i),
                       children: [
                         _hero(
-                          OtioColors.navy,
+                          AppColors.navy,
                           _config.group,
                           isConnected
                               ? "${_config.name} • ${isPlugOn ? 'Allumée' : 'Éteinte'}"
                               : _config.name,
-                          logo: const OtioBrandLogo(onDark: true, fontSize: 22),
+                          onSettingsTap: _openPersonalize,
+                          logo: const BeewiBrandLogo(scale: 0.92),
                         ),
                         _hero(
-                          OtioColors.olive,
+                          AppColors.olive,
                           "Programmation\nhoraire",
                           activeMode == 2
                               ? "Active • ${_fmt(rStart)} → ${_fmt(rEnd)}"
                               : "En veille (mode manuel)",
+                          onSettingsTap: _openScheduleSlide,
                         ),
                       ],
                     ),
@@ -1762,71 +2205,65 @@ class _PlugControlPageState extends State<PlugControlPage> {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: _magentaBtn(
-                          "Ajouter un objet", Icons.add_rounded, _openAddObject),
+                        "Ajouter un objet",
+                        Icons.add_rounded,
+                        _openAddObject,
+                      ),
                     ),
                   if (hasMac || isConnected) ...[
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: OtioColors.border),
-                            ),
-                            child: TextField(
-                              controller: _macCtrl,
-                              focusNode: _macFocus,
-                              enabled: !isConnected && !isConnecting,
-                              autocorrect: false,
-                              enableSuggestions: false,
-                              textCapitalization: TextCapitalization.characters,
-                              inputFormatters: [MacAddressInputFormatter()],
-                              style: const TextStyle(
-                                  color: OtioColors.navy,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 0.9),
-                              decoration: const InputDecoration(
-                                border: InputBorder.none,
-                                contentPadding:
-                                    EdgeInsets.symmetric(vertical: 12),
-                                prefixIcon: Align(
-                                  widthFactor: 1.0,
-                                  alignment: Alignment.center,
-                                  child: Padding(
-                                    padding: EdgeInsets.only(right: 6),
-                                    child: Text("MAC :",
-                                        style: TextStyle(
-                                            color: OtioColors.magenta,
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 14)),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: TextField(
+                          controller: _macCtrl,
+                          focusNode: _macFocus,
+                          enabled: !isConnected && !isConnecting,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          textCapitalization: TextCapitalization.characters,
+                          inputFormatters: [MacAddressInputFormatter()],
+                          style: const TextStyle(
+                            color: AppColors.navy,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.9,
+                          ),
+                          decoration: const InputDecoration(
+                            border: InputBorder.none,
+                            contentPadding: EdgeInsets.symmetric(vertical: 12),
+                            prefixIcon: Align(
+                              widthFactor: 1.0,
+                              alignment: Alignment.center,
+                              child: Padding(
+                                padding: EdgeInsets.only(right: 6),
+                                child: Text(
+                                  "MAC :",
+                                  style: TextStyle(
+                                    color: AppColors.magenta,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14,
                                   ),
                                 ),
-                                prefixIconConstraints:
-                                    BoxConstraints(minWidth: 0, minHeight: 0),
-                                hintText: "5C:XX:XX:XX:XX:XX",
-                                hintStyle: TextStyle(
-                                    color: OtioColors.dotInactive,
-                                    fontWeight: FontWeight.w500),
                               ),
                             ),
-                          ),
-                          if (statusMessage.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 4, top: 6),
-                              child: Text(statusMessage,
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      color: isConnecting
-                                          ? OtioColors.textSecondary
-                                          : OtioColors.danger)),
+                            prefixIconConstraints:
+                                BoxConstraints(minWidth: 0, minHeight: 0),
+                            hintText: "5C:XX:XX:XX:XX:XX",
+                            hintStyle: TextStyle(
+                              color: AppColors.dotInactive,
+                              fontWeight: FontWeight.w500,
                             ),
-                        ],
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -1838,165 +2275,77 @@ class _PlugControlPageState extends State<PlugControlPage> {
                         _row(
                           isConnected && isPlugOn
                               ? plugColor
-                              : OtioColors.tileMuted,
-                          PlugConfig.icons[_config.iconIndex],
+                              : AppColors.tileMuted,
+                          PlugConfig.icons[0],
                           isConnected && isPlugOn
-                              ? OtioColors.navy
-                              : OtioColors.textSecondary,
+                              ? AppColors.navy
+                              : AppColors.textSecondary,
                           _config.name,
                           !isConnected
                               ? "Déconnectée"
                               : "${isPlugOn ? 'Allumée' : 'Éteinte'} • ${activeMode == 2 ? 'Mode horaire' : 'Mode manuel'}",
-                          OtioToggleSwitch(
-                              value: isPlugOn,
-                              enabled: isConnected,
-                              onChanged: togglePlug),
+                          AppToggleSwitch(
+                            value: isPlugOn,
+                            enabled: isConnected,
+                            onChanged: togglePlug,
+                          ),
                           onTap: isConnected
                               ? () => togglePlug(!isPlugOn)
                               : _openPersonalize,
                         ),
                         _row(
-                          OtioColors.amber,
+                          AppColors.amber,
                           Icons.schedule_rounded,
-                          OtioColors.navy,
+                          AppColors.navy,
                           "Horloge interne",
                           "${_two(_now.hour)}:${_two(_now.minute)}:${_two(_now.second)} • ${lastSyncText ?? '${_two(_now.day)}/${_two(_now.month)}/${_now.year}'}",
                           OutlinedButton(
                             onPressed: isConnected ? syncClock : null,
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: OtioColors.navy,
+                              foregroundColor: AppColors.navy,
                               side: BorderSide(
-                                  color: isConnected
-                                      ? OtioColors.magenta
-                                      : OtioColors.border,
-                                  width: 1.2),
+                                color: isConnected
+                                    ? AppColors.magenta
+                                    : AppColors.border,
+                                width: 1.2,
+                              ),
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 6),
+                                horizontal: 14,
+                                vertical: 6,
+                              ),
                               minimumSize: const Size(0, 32),
                               shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(3)),
+                                borderRadius: BorderRadius.circular(3),
+                              ),
                             ),
-                            child: const Text("Sync",
-                                style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600)),
+                            child: const Text(
+                              "Sync",
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
                         ),
                         _row(
-                          activeMode == 2 ? plugColor : OtioColors.tileMuted,
+                          activeMode == 2 ? plugColor : AppColors.tileMuted,
                           Icons.calendar_today_outlined,
                           activeMode == 2
-                              ? OtioColors.navy
-                              : OtioColors.textSecondary,
+                              ? AppColors.navy
+                              : AppColors.textSecondary,
                           "Calendrier",
                           activeMode == 2
                               ? "${_fmt(rStart)} → ${_fmt(rEnd)} • ${_daysSummary()}"
                               : "Désactivé (mode manuel)",
-                          OtioToggleSwitch(
+                          AppToggleSwitch(
                             value: activeMode == 2,
                             enabled: isConnected,
                             onChanged: (v) =>
                                 v ? sendSchedule() : disableSchedule(),
                           ),
+                          onTap: _openScheduleSlide,
                         ),
                       ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: OtioColors.border),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const OtioSectionHeader(
-                              icon: Icons.calendar_month_rounded,
-                              title: "Plage horaire"),
-                          const SizedBox(height: 6),
-                          const Text("Pas de 10 minutes stocké dans la prise.",
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  color: OtioColors.textSecondary)),
-                          const SizedBox(height: 14),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: List.generate(7, (i) {
-                              final a = selectedDays[i];
-                              return GestureDetector(
-                                onTap: () => setState(
-                                    () => selectedDays[i] = !selectedDays[i]),
-                                child: Container(
-                                  width: 36,
-                                  height: 36,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: a ? OtioColors.navy : Colors.white,
-                                    border: Border.all(
-                                        color: a
-                                            ? OtioColors.navy
-                                            : OtioColors.border),
-                                  ),
-                                  child: Text(_dayLetters[i],
-                                      style: TextStyle(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: a
-                                              ? Colors.white
-                                              : OtioColors.textSecondary)),
-                                ),
-                              );
-                            }),
-                          ),
-                          const SizedBox(height: 14),
-                          Row(
-                            children: [
-                              _timeBox("Allumage", startTime,
-                                  () => _pickTime(true)),
-                              const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 12),
-                                child: Icon(Icons.arrow_forward_rounded,
-                                    color: OtioColors.magenta, size: 20),
-                              ),
-                              _timeBox("Extinction", endTime,
-                                  () => _pickTime(false)),
-                            ],
-                          ),
-                          if (rounded) ...[
-                            const SizedBox(height: 8),
-                            Text(
-                                "Arrondi envoyé : ${_fmt(rStart)} → ${_fmt(rEnd)}",
-                                style: const TextStyle(
-                                    fontSize: 11.5, color: OtioColors.warning)),
-                          ],
-                          const SizedBox(height: 16),
-                          OtioOutlinedButton(
-                            label: "Enregistrer la programmation",
-                            minWidth: double.infinity,
-                            height: 42,
-                            onPressed: isConnected ? sendSchedule : null,
-                          ),
-                          if (isConnected)
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton.icon(
-                                onPressed: disconnectPlug,
-                                icon: const Icon(Icons.link_off_rounded,
-                                    size: 16, color: OtioColors.textSecondary),
-                                label: const Text("Déconnecter la prise",
-                                    style: TextStyle(
-                                        color: OtioColors.textSecondary,
-                                        fontSize: 12.5)),
-                              ),
-                            ),
-                        ],
-                      ),
                     ),
                   ),
                 ],
@@ -2004,7 +2353,7 @@ class _PlugControlPageState extends State<PlugControlPage> {
             ),
             if (hasMac || isConnected)
               Container(
-                color: OtioColors.background,
+                color: AppColors.background,
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
                 child: _magentaBtn(
                   isConnecting
