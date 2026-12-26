@@ -119,7 +119,7 @@ shared_preferences : Sauvegarde locale de la configuration des prises.
 Lancer le projet
 
 # 1. Cloner le dépôt
-git clone https://github.com/votre-utilisateur/beewi-control.git
+git clone https://github.com/n4RuZz/beewi-control.git
 cd beewi-control
 
 # 2. Installer les dépendances
