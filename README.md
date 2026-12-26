@@ -1,4 +1,4 @@
-il de# BeewiControl R2
+# BeewiControl R2
 
 BeewiControl est une application mobile Flutter permettant de piloter localement les prises connectées Bluetooth Low Energy (BLE) de marque OTIO et BeeWi, sans aucun recours au cloud propriétaire ni création de compte.
 
