@@ -40,7 +40,6 @@ Organisation par groupes : Classez vos prises par pièce (Ma maison, Salon, Cham
 
 Identité visuelle personnalisable : Choix du nom et de la couleur de la tuile pour chaque prise.
 
-Interface fluide : Design épuré respectant la charte graphique BeewiControl, avec notifications flottantes et tiroir de navigation rapide.
 
 ⚠️ Suivi énergétique (Non testé)
 
